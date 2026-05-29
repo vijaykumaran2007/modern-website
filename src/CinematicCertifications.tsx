@@ -14,7 +14,7 @@ const CERTS = [
     issuedBy: "Andrew Ng",
     year: "2024",
     image: "/images/mlpart1.png",
-    credentialUrl: "#",
+    credentialUrl: "https://www.coursera.org/account/accomplishments/verify/P8XJ4GKW4N8Y",
     themeFrom: "#3B82F6",
     glowRgb: "59,130,246",
     monogram: "ML",
@@ -27,7 +27,7 @@ const CERTS = [
     issuedBy: "Official Programme",
     year: "2024",
     image: "/images/qualcomm.png",
-    credentialUrl: "#",
+    credentialUrl: "https://www.qualcomm.com/support/training",
     themeFrom: "#A855F7",
     glowRgb: "168,85,247",
     monogram: "QA",
@@ -40,7 +40,7 @@ const CERTS = [
     issuedBy: "Industry Expert",
     year: "2023",
     image: "/images/flutter.png",
-    credentialUrl: "#",
+    credentialUrl: "https://www.udemy.com/certificate/UC-d9f78ba5-89bd-49a6-8051-789a42533eb0/",
     themeFrom: "#F59E0B",
     glowRgb: "245,158,11",
     monogram: "FL",
@@ -53,7 +53,7 @@ const CERTS = [
     issuedBy: "NPTEL Initiative",
     year: "2023",
     image: "/images/pythoncertificate.png",
-    credentialUrl: "#",
+    credentialUrl: "https://www.onwingspan.com",
     themeFrom: "#10B981",
     glowRgb: "16,185,129",
     monogram: "PY",
@@ -61,105 +61,20 @@ const CERTS = [
   },
 ] as const;
 
-const CERT_RGB = CERTS.map(c => ({
-  r: parseInt(c.themeFrom.slice(1, 3), 16),
-  g: parseInt(c.themeFrom.slice(3, 5), 16),
-  b: parseInt(c.themeFrom.slice(5, 7), 16),
-  glow: c.glowRgb.split(",").map(Number) as [number, number, number],
-}));
-
-const N = CERTS.length;
-const SCROLL_STEP_VH = 72;
-
-/* ─────────────── MATH HELPERS ─────────────── */
-const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-const clamp = (v: number, lo: number, hi: number) =>
-  Math.max(lo, Math.min(hi, v));
-
-type CertRgb = typeof CERT_RGB[number];
-
-function mixColor(ca: CertRgb, cb: CertRgb, t: number) {
-  return `rgb(${Math.round(lerp(ca.r, cb.r, t))},${Math.round(lerp(ca.g, cb.g, t))},${Math.round(lerp(ca.b, cb.b, t))})`;
-}
-
-function mixGlow(ca: CertRgb, cb: CertRgb, t: number) {
-  const [ra, ga, ba] = ca.glow;
-  const [rb, gb, bb] = cb.glow;
-  return `${Math.round(lerp(ra, rb, t))},${Math.round(lerp(ga, gb, t))},${Math.round(lerp(ba, bb, t))}`;
-}
-
-function activeBlend(progress: number) {
-  const idx = clamp(Math.floor(progress), 0, N - 1);
-  const next = clamp(idx + 1, 0, N - 1);
-  const mix = progress - idx;
-  return {
-    color: mixColor(CERT_RGB[idx], CERT_RGB[next], mix),
-    glow: mixGlow(CERT_RGB[idx], CERT_RGB[next], mix),
-    idxA: idx,
-    idxB: next,
-    mix,
-  };
-}
-
-/* ─────────────── 3D CAROUSEL SLOTS ─────────────── */
-function buildSlots(compact: boolean) {
-  const Rx = compact ? 460 : 740;
-  const Ry = compact ? 340 : 660;
-  const step = compact ? 34 : 36;
-  const zDepth = compact ? 140 : 190;
-
-  return Array.from({ length: 5 }, (_, i) => {
-    const t = i - 2;
-    const rad = (t * step * Math.PI) / 180;
-    const dist = Math.abs(t);
-    return {
-      x: -Rx * Math.sin(rad),
-      y: Ry * (1 - Math.cos(rad)),
-      z: -dist * zDepth,
-      scale: dist === 0 ? 1.0 : dist === 1 ? 0.78 : 0.58,
-      opacity: dist === 0 ? 1.0 : dist === 1 ? 0.6 : 0.28,
-      rotY: compact ? t * 7 : t * 13,
-      zIdx: dist === 0 ? 10 : dist === 1 ? 6 : 2,
-    };
-  });
-}
-
-type Slot = ReturnType<typeof buildSlots>[number];
-
-function interpolate(slots: Slot[], slotPos: number) {
-  const lo = clamp(Math.floor(slotPos), 0, 4);
-  const hi = clamp(Math.ceil(slotPos), 0, 4);
-  const t = slotPos - lo;
-  const A = slots[lo];
-  const B = slots[hi];
-  return {
-    x: lerp(A.x, B.x, t),
-    y: lerp(A.y, B.y, t),
-    z: lerp(A.z, B.z, t),
-    scale: lerp(A.scale, B.scale, t),
-    opacity: lerp(A.opacity, B.opacity, t),
-    rotY: lerp(A.rotY, B.rotY, t),
-    zIdx: Math.round(lerp(A.zIdx, B.zIdx, t)),
-  };
-}
-
-type CardCache = {
-  slotPos: number;
-  transform: string;
-  opacity: string;
-  zIndex: string;
-  pointerEvents: string;
-};
-
-/* ─────────────── MAIN COMPONENT ─────────────── */
-export default function CinematicCertifications() {
-  const isLight = false;
-  const isLightRef = useRef(false);
-  const slotsRef = useRef(buildSlots(false));
-
+export default function CinematicCertifications({ isLoading = false }: { isLoading?: boolean }) {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
-  const sectionRef = useRef<HTMLElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const cardsRef = useRef<(HTMLDivElement | null)[]>([]);
   const [isMobile, setIsMobile] = useState(false);
+
+  useEffect(() => {
+    if (!isLoading) {
+      const timer = setTimeout(() => {
+        ScrollTrigger.refresh();
+      }, 100);
+      return () => clearTimeout(timer);
+    }
+  }, [isLoading]);
 
   useEffect(() => {
     const mq = window.matchMedia("(max-width: 768px)");
@@ -169,841 +84,437 @@ export default function CinematicCertifications() {
     return () => mq.removeEventListener("change", handler);
   }, []);
 
-  const stageRef = useRef<HTMLDivElement>(null);
-  const bgEls = useRef<(HTMLDivElement | null)[]>([]);
-  const glowEls = useRef<(HTMLDivElement | null)[]>([]);
-  const cardEls = useRef<(HTMLDivElement | null)[]>([]);
-  const innerEls = useRef<(HTMLDivElement | null)[]>([]);
-  const dotEls = useRef<(HTMLDivElement | null)[]>([]);
-  const labelEl = useRef<HTMLSpanElement>(null);
-  const counterEl = useRef<HTMLSpanElement>(null);
-  const lastLabelColor = useRef("");
 
-  const lastProgress = useRef(0);
-  const centerState = useRef<boolean[]>(Array(N).fill(false));
-  const cardCache = useRef<CardCache[]>(
-    Array.from({ length: N }, () => ({
-      slotPos: NaN,
-      transform: "",
-      opacity: "",
-      zIndex: "",
-      pointerEvents: "",
-    }))
-  );
-  const bgOpacity = useRef<number[]>(Array(N).fill(-1));
-  const rafId = useRef(0);
-  const lastDotProgress = useRef(-999);
 
-  /* ── Center card glow/border styles ── */
-  const applyCenterStyles = (ci: number, isCenter: boolean) => {
-    const inner = innerEls.current[ci];
-    if (!inner) return;
-    const cert = CERTS[ci];
-
-    inner.style.boxShadow = isCenter
-      ? `0 32px 80px rgba(0,0,0,0.7), 0 0 60px rgba(${cert.glowRgb},0.35), inset 0 1px 0 rgba(215,226,234,0.08)`
-      : "0 8px 24px rgba(0,0,0,0.5)";
-    inner.style.borderColor = isCenter
-      ? `rgba(${cert.glowRgb},0.55)`
-      : "rgba(215,226,234,0.1)";
-  };
-
-  /* ── Per-frame update ── */
-  const updateCards = (progress: number) => {
-    lastProgress.current = progress;
-    const slots = slotsRef.current;
-
-    /* Background opacities */
-    CERTS.forEach((_, ci) => {
-      const w = clamp(1 - Math.abs(progress - ci), 0, 1);
-      const rounded = Math.round(w * 1000) / 1000;
-      if (bgOpacity.current[ci] === rounded) return;
-      bgOpacity.current[ci] = rounded;
-      const op = String(rounded);
-      const bg = bgEls.current[ci];
-      const gl = glowEls.current[ci];
-      if (bg) bg.style.opacity = op;
-      if (gl) gl.style.opacity = op;
-    });
-
-    /* Card transforms */
-    CERTS.forEach((_, ci) => {
-      const el = cardEls.current[ci];
-      if (!el) return;
-
-      const slotPos = 2 + progress - ci;
-      const cache = cardCache.current[ci];
-
-      if (slotPos < -0.7 || slotPos > 4.7) {
-        if (cache.slotPos !== -999) {
-          cache.slotPos = -999;
-          el.style.opacity = "0";
-          el.style.pointerEvents = "none";
-        }
-        if (centerState.current[ci]) {
-          centerState.current[ci] = false;
-          applyCenterStyles(ci, false);
-        }
-        return;
-      }
-
-      const clamped = clamp(slotPos, 0, 4);
-      const isCenter = Math.abs(slotPos - 2) < 0.12;
-      const pointerEvents =
-        Math.abs(slotPos - 2) < 0.5 ? "auto" : "none";
-
-      if (
-        Math.abs(cache.slotPos - clamped) > 0.002 ||
-        Number.isNaN(cache.slotPos)
-      ) {
-        const { x, y, z, scale, opacity, rotY, zIdx } = interpolate(
-          slots,
-          clamped
-        );
-        const transform = `translate3d(calc(-50% + ${x.toFixed(1)}px), calc(-50% + ${y.toFixed(1)}px), ${z.toFixed(1)}px) scale(${scale.toFixed(3)}) rotateY(${rotY.toFixed(1)}deg)`;
-        const opacityStr = opacity.toFixed(3);
-        const zIndex = String(zIdx);
-
-        if (cache.transform !== transform) {
-          cache.transform = transform;
-          el.style.transform = transform;
-        }
-        if (cache.opacity !== opacityStr) {
-          cache.opacity = opacityStr;
-          el.style.opacity = opacityStr;
-        }
-        if (cache.zIndex !== zIndex) {
-          cache.zIndex = zIndex;
-          el.style.zIndex = zIndex;
-        }
-        cache.slotPos = clamped;
-      }
-
-      if (cache.pointerEvents !== pointerEvents) {
-        cache.pointerEvents = pointerEvents;
-        el.style.pointerEvents = pointerEvents;
-      }
-
-      if (isCenter !== centerState.current[ci]) {
-        centerState.current[ci] = isCenter;
-        applyCenterStyles(ci, isCenter);
-        el.style.willChange = isCenter ? "transform, opacity" : "auto";
-      }
-    });
-
-    /* Label / counter */
-    const blend = activeBlend(progress);
-    const curr = CERTS[blend.idxA];
-
-    if (labelEl.current) {
-      const activeIdx = Math.round(progress);
-      const newText = CERTS[activeIdx]?.issuer || curr.issuer;
-      if (labelEl.current.textContent !== newText)
-        labelEl.current.textContent = newText;
-      if (blend.color !== lastLabelColor.current) {
-        lastLabelColor.current = blend.color;
-        labelEl.current.style.color = blend.color;
-      }
-    }
-    if (counterEl.current) {
-      const activeIdx = Math.round(progress);
-      counterEl.current.textContent = `${String(activeIdx + 1).padStart(2, "0")} / ${String(N).padStart(2, "0")}`;
-    }
-
-    /* Progress dots */
-    if (Math.abs(progress - lastDotProgress.current) > 0.005) {
-      lastDotProgress.current = progress;
-      dotEls.current.forEach((dot, i) => {
-        if (!dot) return;
-        const dist = Math.abs(i - progress);
-        if (dist < 1) {
-          const w = 1 - dist;
-          const start = clamp(Math.floor(i), 0, N - 1);
-          const end = clamp(start + 1, 0, N - 1);
-          const t = i - start;
-          const dotColor = mixColor(
-            CERT_RGB[start],
-            CERT_RGB[end],
-            t
-          );
-          const dotGlow = mixGlow(CERT_RGB[start], CERT_RGB[end], t);
-          dot.style.background = dotColor;
-          dot.style.width = `${lerp(8, 28, w)}px`;
-          dot.style.boxShadow =
-            w > 0.6 ? `0 0 10px rgba(${dotGlow},0.9)` : "none";
-        } else {
-          dot.style.background = "rgba(215,226,234,0.18)";
-          dot.style.width = "8px";
-          dot.style.boxShadow = "none";
-        }
-      });
-    }
-  };
-
-  // Direct call — no extra RAF hop; ScrollTrigger already syncs to rAF
-  const scheduleUpdate = (progress: number) => {
-    updateCards(progress);
-  };
-
-  /* Re-apply when theme changes */
-  useEffect(() => {
-    isLightRef.current = isLight;
-    centerState.current = Array(N).fill(false);
-    cardCache.current = Array.from({ length: N }, () => ({
-      slotPos: NaN,
-      transform: "",
-      opacity: "",
-      zIndex: "",
-      pointerEvents: "",
-    }));
-    bgOpacity.current = Array(N).fill(-1);
-    updateCards(lastProgress.current);
-  }, []);
-
-  /* GSAP ScrollTrigger */
   useLayoutEffect(() => {
+    if (isLoading) return;
+
     const scrollContainer = scrollContainerRef.current;
-    if (!scrollContainer) return;
+    const cards = cardsRef.current.filter((c): c is HTMLDivElement => c !== null);
 
-    const mq = window.matchMedia("(max-width: 768px)");
-    const reducedMotion = window.matchMedia(
-      "(prefers-reduced-motion: reduce)"
-    );
+    if (!scrollContainer || cards.length === 0) return;
 
-    const syncLayout = () => {
-      slotsRef.current = buildSlots(mq.matches);
-      if (stageRef.current) {
-        stageRef.current.style.perspective = mq.matches ? "900px" : "1500px";
-      }
-      cardCache.current.forEach((c) => {
-        c.slotPos = NaN;
+    // Set initial 3D positions of the stacked cards in the center
+    cards.forEach((card, index) => {
+      // Map stack index so Python (index 3) is stacked above Flutter (index 2)
+      const stackIndex = index === 2 ? 3 : (index === 3 ? 2 : index);
+      gsap.set(card, {
+        transformPerspective: 1200,
+        z: -stackIndex * 60, // push back in Z-space slightly based on stackIndex
+        y: stackIndex * 8,   // slight vertical offset based on stackIndex
+        rotationX: 8,    // tilted slightly backward
+        rotationY: -8,   // rotated slightly left
+        rotationZ: -1 + stackIndex * 1, // slight rotation skew based on stackIndex
+        opacity: stackIndex === 0 ? 1 : 0.9 - stackIndex * 0.1,
+        x: 0
       });
-      bgOpacity.current.fill(-1);
-    };
-
-    syncLayout();
-    updateCards(0);
-
-    let ctx: ReturnType<typeof gsap.context> | null = null;
-
-    ctx = gsap.context(() => {
-      // Batch updates to a single rAF per frame for smoother, cheaper updates
-      let scheduled = false;
-      let pendingProgress = lastProgress.current;
-
-      ScrollTrigger.create({
-        trigger: scrollContainer,
-        start: "top top",
-        end: "bottom bottom",
-        scrub: reducedMotion.matches ? false : 0.45,
-        invalidateOnRefresh: true,
-        // @ts-ignore
-        preventOvershoot: true,
-        snap: reducedMotion.matches
-          ? undefined
-          : {
-              snapTo: 1 / (N - 1),
-              duration: { min: 0.18, max: 0.36 },
-              delay: 0,
-              ease: "power2.out",
-            },
-        onUpdate: (self) => {
-          pendingProgress = self.progress * (N - 1);
-          if (!scheduled) {
-            scheduled = true;
-            requestAnimationFrame(() => {
-              scheduled = false;
-              scheduleUpdate(pendingProgress);
-            });
-          }
-        },
-      });
-    }, scrollContainer);
-
-    requestAnimationFrame(() => {
-      ScrollTrigger.refresh();
     });
 
-    const onMqChange = () => {
-      syncLayout();
-      scheduleUpdate(lastProgress.current);
-      ScrollTrigger.refresh();
-    };
+    // Create the ScrollTrigger timeline targeting the relative scrollContainer (using native sticky instead of GSAP pin)
+    // start: "top top" ensures animation only begins once the sticky section is fully pinned
+    const tl = gsap.timeline({
+      scrollTrigger: {
+        trigger: scrollContainer,
+        start: "top top", // Fires only when outer container's top hits viewport top = sticky is pinned
+        end: "bottom bottom",
+        scrub: 0.8,
+        invalidateOnRefresh: true,
+      }
+    });
 
-    mq.addEventListener("change", onMqChange);
-    reducedMotion.addEventListener("change", onMqChange);
+    // Brief pause so the pinned state is visible before cards fan out
+    tl.set({}, {}, 0.1);
 
-    const resizeObserver = new ResizeObserver(() => ScrollTrigger.refresh());
-    resizeObserver.observe(scrollContainer);
+    // Animate the cards to their beautifully fanned out positions on screen
+    if (isMobile) {
+      // Mobile vertical separation (slightly more compact vertical spacing)
+      cards.forEach((card, index) => {
+        const yOffset = (index - 1.5) * 95; // more compact vertical spacing to avoid going off-screen
+        const scaleVal = 0.9 + (index % 2 === 0 ? 0.05 : 0);
+        tl.to(card, {
+          y: `${yOffset}px`,
+          x: '0px',
+          z: 50,
+          rotationX: 0,
+          rotationY: 0,
+          rotationZ: index % 2 === 0 ? -1 : 1,
+          opacity: 1,
+          scale: scaleVal,
+        }, 0);
+      });
+    } else {
+      // Desktop horizontal 4-card beautiful layout
+      // Card 0: Deep Left
+      tl.to(cards[0], {
+        x: "-36vw",
+        y: "20px",
+        z: 40,
+        rotationX: 8,
+        rotationY: 20,
+        rotationZ: -6,
+        opacity: 1,
+        scale: 0.95
+      }, 0);
 
-    const onLoad = () => ScrollTrigger.refresh();
-    window.addEventListener("load", onLoad);
+      // Card 1: Mid Left
+      tl.to(cards[1], {
+        x: "-12vw",
+        y: "-10px",
+        z: 80,
+        rotationX: 8,
+        rotationY: 8,
+        rotationZ: -2,
+        opacity: 1,
+        scale: 1.02
+      }, 0);
+
+      // Card 2: Mid Right
+      tl.to(cards[2], {
+        x: "12vw",
+        y: "-10px",
+        z: 40, // Set to 40 so Python (Card 3) remains layered above it
+        rotationX: 8,
+        rotationY: -8,
+        rotationZ: 2,
+        opacity: 1,
+        scale: 1.02
+      }, 0);
+
+      // Card 3: Deep Right
+      tl.to(cards[3], {
+        x: "36vw",
+        y: "20px",
+        z: 80, // Set to 80 so it remains layered above Flutter (Card 2)
+        rotationX: 8,
+        rotationY: -20,
+        rotationZ: 6,
+        opacity: 1,
+        scale: 0.95
+      }, 0);
+    }
+
+    // Interactive 3D Card Hover Tilt logic
+    cards.forEach((card) => {
+      const cardInner = card.querySelector(".cert-card-inner") as HTMLDivElement;
+      if (!cardInner) return;
+
+      const handleMouseMove = (e: MouseEvent) => {
+        const rect = card.getBoundingClientRect();
+        const x = e.clientX - rect.left - rect.width / 2;
+        const y = e.clientY - rect.top - rect.height / 2;
+
+        const rotX = -(y / (rect.height / 2)) * 12; // tilt max 12 deg
+        const rotY = (x / (rect.width / 2)) * 12;
+
+        // Interactive glare highlight
+        const glare = card.querySelector(".cert-card-glare") as HTMLDivElement;
+        if (glare) {
+          glare.style.background = `radial-gradient(circle 220px at ${e.clientX - rect.left}px ${e.clientY - rect.top}px, rgba(255,255,255,0.06), transparent)`;
+        }
+
+        gsap.to(cardInner, {
+          rotationX: rotX,
+          rotationY: rotY,
+          scale: 1.03,
+          ease: "power2.out",
+          duration: 0.3,
+        });
+      };
+
+      const handleMouseLeave = () => {
+        const glare = card.querySelector(".cert-card-glare") as HTMLDivElement;
+        if (glare) {
+          glare.style.background = "transparent";
+        }
+        gsap.to(cardInner, {
+          rotationX: 0,
+          rotationY: 0,
+          scale: 1,
+          ease: "power3.out",
+          duration: 0.6,
+        });
+      };
+
+      card.addEventListener("mousemove", handleMouseMove);
+      card.addEventListener("mouseleave", handleMouseLeave);
+
+      return () => {
+        card.removeEventListener("mousemove", handleMouseMove);
+        card.removeEventListener("mouseleave", handleMouseLeave);
+      };
+    });
 
     return () => {
-      cancelAnimationFrame(rafId.current);
-      mq.removeEventListener("change", onMqChange);
-      reducedMotion.removeEventListener("change", onMqChange);
-      resizeObserver.disconnect();
-      window.removeEventListener("load", onLoad);
-      ctx?.revert();
+      ScrollTrigger.getAll().forEach((t) => {
+        if (t.trigger === scrollContainer) t.kill();
+      });
     };
-  }, []);
+  }, [isMobile, isLoading]);
 
-  /* ─────────────── RENDER ─────────────── */
   return (
     <div
       ref={scrollContainerRef}
       style={{
         position: "relative",
-        height: `${(N - 1) * SCROLL_STEP_VH + 100}vh`,
-        width: "100%",
+        height: "230vh", // Scroll track
       }}
     >
-      <section
-        ref={sectionRef}
-        id="certifications"
-        style={{
-          position: "sticky",
-          top: 0,
-          left: 0,
-          zIndex: 10,
-          height: "100vh",
-          overflow: "hidden",
-          touchAction: "pan-y",
-          background: isLight ? "#c8d8ea" : "#08080f",
-          fontFamily: "'Kanit', 'Inter', system-ui, sans-serif",
-        }}
-      >
-      {/* ── Ambient background radials per cert ── */}
-      {CERTS.map((cert, i) => (
-        <div
-          key={`bg-${i}`}
-          ref={(el) => { bgEls.current[i] = el; }}
-          style={{
-            position: "absolute",
-            inset: 0,
-            zIndex: 1,
-            pointerEvents: "none",
-            opacity: i === 0 ? 1 : 0,
-            background: isLight
-              ? `radial-gradient(ellipse 130% 100% at 50% 60%, rgba(${cert.glowRgb},0.22) 0%, rgba(${cert.glowRgb},0) 70%)`
-              : `radial-gradient(ellipse 110% 80% at 20% 20%, rgba(${cert.glowRgb},0.48) 0%, rgba(${cert.glowRgb},0) 65%)`,
-            willChange: "opacity",
-            contain: "paint style",
-          }}
-        />
-      ))}
-
-      {/* ── Centre glow bloom ── */}
-      {CERTS.map((cert, i) => (
-        <div
-          key={`gl-${i}`}
-          ref={(el) => { glowEls.current[i] = el; }}
-          style={{
-            position: "absolute",
-            inset: 0,
-            zIndex: 2,
-            pointerEvents: "none",
-            opacity: i === 0 ? 1 : 0,
-            background: `radial-gradient(ellipse 55% 50% at 50% 53%, rgba(${cert.glowRgb},${isLight ? "0.28" : "0.45"}) 0%, rgba(${cert.glowRgb},0) 70%)`,
-            willChange: "opacity",
-            contain: "paint style",
-          }}
-        />
-      ))}
-
-      {/* ── Top header ── */}
       <div
+        ref={containerRef}
+        id="certifications"
+        className="certifications-section"
         style={{
-          position: "absolute",
-          top: 0,
-          left: 0,
-          right: 0,
-          zIndex: 30,
-          padding: isMobile ? "20px 24px 0" : "28px 40px 0",
+          height: isMobile ? "106vh" : "104vh", // Slightly extend the screen below
+          overflow: "hidden",
+          background: "#080a0f",
+          position: "sticky",
+          top: isMobile ? "-6vh" : "-4vh", // Offset sticky top to keep bottom fully on-screen
           display: "flex",
-          flexDirection: isMobile ? "column" : "row",
-          alignItems: isMobile ? "flex-start" : "flex-start",
-          justifyContent: "space-between",
-          gap: isMobile ? 8 : 0,
+          flexDirection: "column",
+          justifyContent: "flex-start",
+          alignItems: "center",
+          paddingTop: "4vh", // Slightly reduced to keep header fully visible
+          width: "100vw",
         }}
       >
-        {/* Section label */}
-        <div>
-          <span
-            style={{
-              display: "block",
-              fontFamily: "monospace",
-              fontSize: "clamp(10px, 2vw, 12px)",
-              letterSpacing: "0.22em",
-              textTransform: "uppercase",
-              color: isLight ? "rgba(15,23,42,0.4)" : "rgba(215,226,234,0.3)",
-              marginBottom: 6,
-            }}
-          >
-            /certifications
-          </span>
+        {/* Background Grid Lines & Ambient Glow Orbs */}
+        <div
+          className="absolute inset-0 pointer-events-none z-0"
+          style={{
+            opacity: 0.04,
+            backgroundImage: "linear-gradient(to right, #6366f1 1px, transparent 1px), linear-gradient(to bottom, #6366f1 1px, transparent 1px)",
+            backgroundSize: "50px 50px",
+          }}
+        />
+        <div className="absolute top-[20%] left-[20%] w-[500px] h-[500px] rounded-full bg-indigo-500/[0.04] blur-[130px] pointer-events-none" />
+        <div className="absolute bottom-[20%] right-[20%] w-[500px] h-[500px] rounded-full bg-violet-500/[0.04] blur-[130px] pointer-events-none" />
+
+        {/* Section Header */}
+        <div style={{ textAlign: "center", marginBottom: "3vh", zIndex: 10 }}>
           <h2
+            className="hero-heading font-black uppercase leading-none animate-fade-in"
             style={{
-              margin: 0,
-              fontSize: "clamp(1.6rem, 4vw, 2.2rem)",
-              fontWeight: 900,
-              letterSpacing: "-0.03em",
-              textTransform: "uppercase",
-              color: isLight ? "#0f172a" : "transparent",
-              background: isLight
-                ? "none"
-                : "linear-gradient(160deg, #D7E2EA 10%, rgba(215,226,234,0.35) 100%)",
-              WebkitBackgroundClip: isLight ? "unset" : "text",
-              WebkitTextFillColor: isLight ? "#0f172a" : "transparent",
-              backgroundClip: isLight ? "unset" : "text",
-              lineHeight: 1.1,
+              fontSize: "clamp(2.2rem, 7vw, 75px)",
+              marginBottom: "12px",
             }}
           >
             Certifications
           </h2>
+          <p className="text-zinc-400 text-xs sm:text-sm mt-3 font-sans-clean font-medium tracking-wide">
+            Scroll to fan out stacked certification panels
+          </p>
         </div>
 
-        {/* Live counter */}
+        {/* 3D Scene Container */}
         <div
-          style={{
-            display: "flex",
-            flexDirection: isMobile ? "row" : "column",
-            alignItems: isMobile ? "center" : "flex-end",
-            gap: isMobile ? 8 : 2,
-          }}
-        >
-          <span
-            ref={counterEl}
-            style={{
-              fontFamily: "monospace",
-              fontSize: "clamp(10px, 2vw, 13px)",
-              letterSpacing: "0.12em",
-              color: isLight ? "rgba(15,23,42,0.4)" : "rgba(215,226,234,0.28)",
-            }}
-          >
-            01 / 04
-          </span>
-          <span
-            ref={labelEl}
-            style={{
-              fontSize: "clamp(13px, 2.6vw, 18px)",
-              fontWeight: 700,
-              letterSpacing: "0.06em",
-              textTransform: "uppercase",
-              color: CERTS[0].themeFrom,
-            }}
-          >
-            {CERTS[0].issuer}
-          </span>
-        </div>
-      </div>
-
-      {/* ── 3D Stage ── */}
-      <div
-        ref={stageRef}
-        style={{
-          position: "absolute",
-          inset: 0,
-          zIndex: 10,
-          perspective: "1500px",
-          perspectiveOrigin: "50% 52%",
-        }}
-      >
-        <div
+          className="scene-container"
           style={{
             position: "relative",
             width: "100%",
-            height: "100%",
+            height: isMobile ? "80vh" : "78vh", // Slightly taller scene container
+            display: "flex",
+            justifyContent: "center",
+            alignItems: "center",
             transformStyle: "preserve-3d",
           }}
         >
-          {CERTS.map((cert, i) => (
+          {CERTS.map((cert, index) => (
             <div
-              key={cert.name}
-              ref={(el) => { cardEls.current[i] = el; }}
+              key={index}
+              ref={(el) => {
+                cardsRef.current[index] = el;
+              }}
               style={{
                 position: "absolute",
-                left: "50%",
-                top: "52%",
-                width: "min(400px, 72vw)",
-                height: "min(560px, 56vh)",
-                transform: "none",
+                width: isMobile ? "min(85vw, 290px)" : "375px",
+                height: isMobile ? "310px" : "455px", // Reduced mobile card height to prevent clipping
                 transformStyle: "preserve-3d",
-                backfaceVisibility: "hidden",
-                willChange: "transform, opacity",
+                cursor: "pointer",
+                zIndex: index === 2 ? 10 : (index === 3 ? 20 : (index === 0 ? 40 : 30)), // Python (index 3) is layered above Flutter (index 2)
               }}
             >
-              <CertCardInner
-                cert={cert}
-                index={i}
-                isLight={isLight}
-                innerRef={(el) => { innerEls.current[i] = el; }}
-              />
+              {/* Card Inner Panel */}
+              <div
+                className="cert-card-inner glass-panel"
+                style={{
+                  width: "100%",
+                  height: "100%",
+                  padding: isMobile ? "14px" : "24px",
+                  background: "rgba(12, 12, 18, 0.9)",
+                  border: `1px solid rgba(255, 255, 255, 0.1)`,
+                  boxShadow: "0 25px 60px rgba(0,0,0,0.6)",
+                  position: "relative",
+                  display: "flex",
+                  flexDirection: "column",
+                  justifyContent: "space-between",
+                  overflow: "hidden",
+                  transformStyle: "preserve-3d",
+                  borderRadius: "16px",
+                }}
+              >
+                {/* Corner Accent Neon Markers */}
+                <div style={{ position: "absolute", top: 0, left: 0, width: "12px", height: "12px", borderTop: `2px solid ${cert.themeFrom}`, borderLeft: `2px solid ${cert.themeFrom}` }} />
+                <div style={{ position: "absolute", top: 0, right: 0, width: "12px", height: "12px", borderTop: `2px solid ${cert.themeFrom}`, borderRight: `2px solid ${cert.themeFrom}` }} />
+                <div style={{ position: "absolute", bottom: 0, left: 0, width: "12px", height: "12px", borderBottom: `2px solid ${cert.themeFrom}`, borderLeft: `2px solid ${cert.themeFrom}` }} />
+                <div style={{ position: "absolute", bottom: 0, right: 0, width: "12px", height: "12px", borderBottom: `2px solid ${cert.themeFrom}`, borderRight: `2px solid ${cert.themeFrom}` }} />
+
+                {/* Glare Layer */}
+                <div
+                  className="cert-card-glare"
+                  style={{
+                    position: "absolute",
+                    inset: 0,
+                    pointerEvents: "none",
+                    zIndex: 5,
+                    transition: "background 0.1s ease",
+                  }}
+                />
+
+                {/* Card Header Info */}
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    borderBottom: "1px solid rgba(255,255,255,0.06)",
+                    paddingBottom: isMobile ? "8px" : "12px",
+                    marginBottom: isMobile ? "8px" : "12px",
+                  }}
+                >
+                  <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                    <span className="text-xs uppercase tracking-widest font-semibold text-[#D7E2EA]/60 font-sans-clean" style={{ fontSize: isMobile ? "9px" : "11px" }}>
+                      Credential 0{index + 1}
+                    </span>
+                  </div>
+                  <span className="text-xs font-mono font-semibold text-zinc-400" style={{ fontSize: isMobile ? "9px" : "11px" }}>
+                    {cert.year}
+                  </span>
+                </div>
+
+                {/* Certificate Image Preview */}
+                <div
+                  style={{
+                    position: "relative",
+                    width: "100%",
+                    height: isMobile ? "95px" : "155px",
+                    borderRadius: "8px",
+                    overflow: "hidden",
+                    marginBottom: isMobile ? "8px" : "12px",
+                    border: "1px solid rgba(255,255,255,0.08)",
+                    transform: "translateZ(15px)",
+                  }}
+                >
+                  <img
+                    src={cert.image}
+                    alt={cert.name}
+                    style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                  />
+                </div>
+
+                {/* Certification Titles & Details */}
+                <div style={{ transform: "translateZ(10px)", flex: 1, display: "flex", flexDirection: "column", gap: isMobile ? "0px" : "2px" }}>
+                  <h3 className="text-lg md:text-xl font-bold text-white leading-tight font-sans-clean" style={{ fontSize: isMobile ? "13px" : "inherit" }}>
+                    {cert.name}
+                  </h3>
+                  <p className="text-sm font-sans-clean text-zinc-300 font-medium mt-1 leading-normal" style={{ fontSize: isMobile ? "10px" : "inherit" }}>
+                    {cert.subtitle}
+                  </p>
+                  <span
+                    className="text-[10px] uppercase tracking-wider font-semibold px-2.5 py-0.5 rounded-full w-fit mt-3 font-sans-clean"
+                    style={{
+                      color: cert.themeFrom,
+                      borderColor: `${cert.themeFrom}33`,
+                      borderWidth: "1px",
+                      background: `rgba(${cert.glowRgb}, 0.05)`,
+                      display: "inline-block",
+                      fontSize: isMobile ? "8px" : "inherit",
+                      padding: isMobile ? "1px 5px" : "2.5px 10px",
+                      marginTop: isMobile ? "6px" : "12px"
+                    }}
+                  >
+                    {cert.tag}
+                  </span>
+                </div>
+
+                {/* Bottom Row: Issuer & Credential URL Link */}
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    borderTop: "1px solid rgba(255,255,255,0.06)",
+                    paddingTop: isMobile ? "8px" : "14px",
+                    marginTop: isMobile ? "6px" : "10px",
+                    transform: "translateZ(20px)",
+                  }}
+                >
+                  <div>
+                    <p
+                      className="font-sans-clean"
+                      style={{
+                        fontSize: isMobile ? "10px" : "12px",
+                        fontWeight: "bold",
+                        color: "#fff",
+                        margin: 0,
+                      }}
+                    >
+                      {cert.issuer}
+                    </p>
+                    <p
+                      className="font-sans-clean"
+                      style={{
+                        fontSize: isMobile ? "8px" : "10px",
+                        color: "#94a3b8",
+                        margin: 0,
+                        marginTop: "1px"
+                      }}
+                    >
+                      {cert.issuedBy}
+                    </p>
+                  </div>
+
+                  <a
+                    href={cert.credentialUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={(e) => e.stopPropagation()}
+                    className="font-sans-clean"
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 6,
+                      fontSize: isMobile ? "9px" : "11px",
+                      fontWeight: 700,
+                      textTransform: "uppercase",
+                      color: "#fff",
+                      textDecoration: "none",
+                      padding: isMobile ? "4px 10px" : "6px 14px",
+                      borderRadius: "20px",
+                      border: `1px solid rgba(255, 255, 255, 0.1)`,
+                      background: "rgba(255,255,255,0.03)",
+                      transition: "all 0.3s ease",
+                    }}
+                    onMouseEnter={(e) => {
+                      e.currentTarget.style.borderColor = cert.themeFrom;
+                      e.currentTarget.style.background = cert.themeFrom;
+                      e.currentTarget.style.boxShadow = `0 0 12px ${cert.themeFrom}`;
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.borderColor = "rgba(255, 255, 255, 0.1)";
+                      e.currentTarget.style.background = "rgba(255,255,255,0.03)";
+                      e.currentTarget.style.boxShadow = "none";
+                    }}
+                  >
+                    Verify
+                    <ArrowUpRight size={12} />
+                  </a>
+                </div>
+
+              </div>
             </div>
           ))}
         </div>
       </div>
-
-      {/* ── Bottom: progress dots + scroll indicator ── */}
-      <div
-        style={{
-          position: "absolute",
-          bottom: 32,
-          left: 0,
-          right: 0,
-          zIndex: 20,
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          gap: 10,
-        }}
-      >
-        {/* Dots */}
-        <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
-          {CERTS.map((cert, i) => (
-            <div
-              key={i}
-              ref={(el) => { dotEls.current[i] = el; }}
-              style={{
-                height: 4,
-                width: i === 0 ? 28 : 8,
-                borderRadius: 2,
-                background:
-                  i === 0 ? cert.themeFrom : "rgba(215,226,234,0.18)",
-                transition: "none",
-              }}
-            />
-          ))}
-        </div>
-
-        {/* Scroll cue */}
-        <span
-          style={{
-            fontSize: 9,
-            letterSpacing: "0.2em",
-            textTransform: "uppercase",
-            color: isLight
-              ? "rgba(15,23,42,0.35)"
-              : "rgba(215,226,234,0.3)",
-            fontFamily: "monospace",
-          }}
-        >
-          scroll to explore
-        </span>
-      </div>
-
-      {/* ── Right side vertical scroll label ── */}
-      <div
-        style={{
-          position: "absolute",
-          right: 24,
-          top: "50%",
-          transform: "translateY(-50%)",
-          zIndex: 20,
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          gap: 5,
-          opacity: isLight ? 0.4 : 0.25,
-          pointerEvents: "none",
-        }}
-      >
-        <div
-          style={{
-            width: 1,
-            height: 40,
-            background: isLight
-              ? "rgba(15,23,42,0.5)"
-              : "rgba(215,226,234,0.5)",
-          }}
-        />
-        <span
-          style={{
-            fontSize: 8,
-            letterSpacing: "0.2em",
-            textTransform: "uppercase",
-            color: isLight ? "rgba(15,23,42,0.7)" : "rgba(215,226,234,0.7)",
-            writingMode: "vertical-rl",
-            fontFamily: "monospace",
-          }}
-        >
-          scroll
-        </span>
-        <div
-          style={{
-            width: 1,
-            height: 40,
-            background: isLight
-              ? "rgba(15,23,42,0.5)"
-              : "rgba(215,226,234,0.5)",
-          }}
-        />
-      </div>
-    </section>
     </div>
-  );
-}
-
-/* ─────────────── CARD INNER ─────────────── */
-type Cert = (typeof CERTS)[number];
-
-function CertCardInner({
-  cert,
-  index,
-  isLight,
-  innerRef,
-}: {
-  cert: Cert;
-  index: number;
-  isLight: boolean;
-  innerRef: (el: HTMLDivElement | null) => void;
-}) {
-  return (
-    <div
-      ref={innerRef}
-      style={{
-        position: "relative",
-        width: "100%",
-        height: "100%",
-        borderRadius: 28,
-        overflow: "hidden",
-        background: isLight ? "#ffffff" : "#0C0C0C",
-        border: isLight
-          ? "1.5px solid rgba(0,0,0,0.08)"
-          : "1.5px solid rgba(215,226,234,0.1)",
-        boxShadow: isLight
-          ? "0 4px 20px rgba(0,0,0,0.08)"
-          : "0 8px 24px rgba(0,0,0,0.5)",
-        transition: "box-shadow 0.5s cubic-bezier(.22,1,.36,1), border-color 0.5s cubic-bezier(.22,1,.36,1)",
-      }}
-    >
-      {/* Subtle inner gradient overlay */}
-      <div
-        style={{
-          position: "absolute",
-          inset: 0,
-          pointerEvents: "none",
-          zIndex: 1,
-          background: isLight
-            ? `radial-gradient(ellipse 100% 45% at 50% 0%, rgba(${cert.glowRgb},0.08) 0%, rgba(${cert.glowRgb},0) 100%)`
-            : `linear-gradient(145deg, rgba(${cert.glowRgb},0.12) 0%, rgba(0,0,0,0) 45%, rgba(${cert.glowRgb},0.08) 100%)`,
-        }}
-      />
-
-      {/* Certificate image */}
-      <div style={{ padding: "16px 16px 0", position: "relative", zIndex: 2 }}>
-        <div
-          style={{
-            overflow: "hidden",
-            borderRadius: 16,
-            background: isLight ? "rgba(0,0,0,0.03)" : "rgba(0,0,0,0.35)",
-          }}
-        >
-          <img
-            src={cert.image}
-            alt={cert.name}
-            loading={index === 0 ? "eager" : "lazy"}
-            decoding="async"
-            style={{
-              width: "100%",
-              height: "min(240px, 22vh)",
-              objectFit: "contain",
-              display: "block",
-            }}
-          />
-        </div>
-      </div>
-
-      {/* Footer content */}
-      <div
-        style={{
-          position: "absolute",
-          bottom: 0,
-          left: 0,
-          right: 0,
-          padding: "12px 18px 20px",
-          zIndex: 3,
-          background: isLight
-            ? "linear-gradient(to top, #fff 0%, rgba(255,255,255,0.97) 55%, rgba(255,255,255,0) 100%)"
-            : "linear-gradient(to top, #0C0C0C 0%, rgba(12,12,12,0.95) 55%, rgba(12,12,12,0) 100%)",
-        }}
-      >
-        <CertCardFooter cert={cert} isLight={isLight} />
-      </div>
-    </div>
-  );
-}
-
-/* ─────────────── CARD FOOTER ─────────────── */
-function CertCardFooter({
-  cert,
-  isLight,
-}: {
-  cert: Cert;
-  isLight: boolean;
-}) {
-  return (
-    <>
-      {/* Top row: monogram + year tag */}
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          marginBottom: 10,
-        }}
-      >
-        {/* Monogram block — no emoji */}
-        <div
-          style={{
-            width: 42,
-            height: 42,
-            borderRadius: 10,
-            background: `rgba(${cert.glowRgb},0.12)`,
-            border: `1.5px solid rgba(${cert.glowRgb},0.4)`,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-        >
-          <span
-            style={{
-              fontSize: 13,
-              fontWeight: 800,
-              letterSpacing: "0.04em",
-              color: cert.themeFrom,
-              fontFamily: "monospace",
-            }}
-          >
-            {cert.monogram}
-          </span>
-        </div>
-      </div>
-
-      {/* Cert name */}
-      <h3
-        style={{
-          fontSize: "clamp(16px, 4.5vw, 19px)",
-          fontWeight: 800,
-          letterSpacing: "-0.02em",
-          color: isLight ? "#0f172a" : "#D7E2EA",
-          lineHeight: 1.25,
-          marginBottom: 3,
-          textTransform: "uppercase",
-        }}
-      >
-        {cert.name}
-      </h3>
-
-      {/* Subtitle */}
-      <p
-        style={{
-          fontSize: "clamp(11px, 2.8vw, 13px)",
-          fontWeight: 400,
-          color: isLight ? "rgba(15,23,42,0.5)" : "rgba(215,226,234,0.42)",
-          marginBottom: 2,
-          letterSpacing: "0.01em",
-        }}
-      >
-        {cert.subtitle}
-      </p>
-
-      {/* Category tag line */}
-      <p
-        style={{
-          fontSize: "clamp(9px, 2vw, 10px)",
-          fontWeight: 600,
-          textTransform: "uppercase",
-          letterSpacing: "0.14em",
-          color: isLight
-            ? `rgba(${cert.glowRgb.split(",").join(",")},0.7)`
-            : `rgba(${cert.glowRgb},0.7)`,
-          marginBottom: 14,
-          fontFamily: "monospace",
-        }}
-      >
-        {cert.tag}
-      </p>
-
-      {/* Bottom row: issuer + credential link */}
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-        }}
-      >
-        <div>
-          <p
-            style={{
-              fontSize: "clamp(11px, 2.5vw, 12px)",
-              fontWeight: 600,
-              color: isLight ? "#0f172a" : "#D7E2EA",
-              margin: 0,
-              lineHeight: 1.3,
-            }}
-          >
-            {cert.issuer}
-          </p>
-          <p
-            style={{
-              fontSize: "clamp(9px, 2vw, 10px)",
-              color: isLight ? "rgba(15,23,42,0.4)" : "rgba(215,226,234,0.32)",
-              margin: 0,
-              fontWeight: 400,
-            }}
-          >
-            {cert.issuedBy}
-          </p>
-        </div>
-
-        <a
-          href={cert.credentialUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          onClick={(e) => e.stopPropagation()}
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 5,
-            fontSize: "clamp(10px, 2.5vw, 12px)",
-            fontWeight: 700,
-            letterSpacing: "0.06em",
-            textTransform: "uppercase",
-            color: isLight ? "#0f172a" : "#D7E2EA",
-            textDecoration: "none",
-            padding: "7px 14px",
-            borderRadius: 30,
-            border: isLight
-              ? "1.5px solid rgba(15,23,42,0.25)"
-              : "1.5px solid rgba(215,226,234,0.2)",
-            background: isLight
-              ? "rgba(15,23,42,0.04)"
-              : "rgba(215,226,234,0.05)",
-            transition: "background 0.2s, border-color 0.2s",
-          }}
-          onMouseEnter={(e) => {
-            (e.currentTarget as HTMLAnchorElement).style.background = isLight
-              ? "rgba(15,23,42,0.08)"
-              : "rgba(215,226,234,0.1)";
-            (e.currentTarget as HTMLAnchorElement).style.borderColor = isLight
-              ? "rgba(15,23,42,0.4)"
-              : "rgba(215,226,234,0.4)";
-          }}
-          onMouseLeave={(e) => {
-            (e.currentTarget as HTMLAnchorElement).style.background = isLight
-              ? "rgba(15,23,42,0.04)"
-              : "rgba(215,226,234,0.05)";
-            (e.currentTarget as HTMLAnchorElement).style.borderColor = isLight
-              ? "rgba(15,23,42,0.25)"
-              : "rgba(215,226,234,0.2)";
-          }}
-        >
-          View
-          <ArrowUpRight size={12} />
-        </a>
-      </div>
-    </>
   );
 }
