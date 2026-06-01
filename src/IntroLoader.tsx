@@ -1,109 +1,178 @@
-import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
-import gsap from 'gsap';
-import { motion } from 'framer-motion';
+import React, { useState, useEffect } from 'react';
 import './IntroLoader.css';
 
 interface IntroLoaderProps {
   onComplete?: () => void;
 }
 
-const content = [
-  { text: "DESIGN", italic: false, color: "#18181b" },
-  { text: "DEVELOP", italic: false, color: "#18181b" },
-  { text: "INNOVATE", italic: true, color: "#18181b" }
-];
-
-// Total reveal time: 3 lines × 0.1s stagger + 0.8s duration = ~1s, hold for ~0.8s
-const HOLD_DURATION = 1900;
-
 const IntroLoader: React.FC<IntroLoaderProps> = ({ onComplete }) => {
-  const comp = useRef<HTMLDivElement>(null);
-  const panelsRef = useRef<(HTMLDivElement | null)[]>([]);
-  const [phase, setPhase] = useState<'words' | 'panels'>('words');
+  const [percent, setPercent] = useState(0);
+  const [isComplete, setIsComplete] = useState(false);
+  const [isClicked, setIsClicked] = useState(false);
 
-  // After text finishes revealing and has been held, trigger panel phase
+  // Loading simulation timer
   useEffect(() => {
-    const timer = setTimeout(() => setPhase('panels'), HOLD_DURATION);
-    return () => clearTimeout(timer);
+    let currentPercent = 0;
+    let isFastSweep = false;
+    let timer: ReturnType<typeof setInterval>;
+
+    const runSimulation = () => {
+      timer = setInterval(() => {
+        if (isFastSweep) return;
+
+        if (currentPercent < 50) {
+          const step = Math.round(5 * Math.random()) + 2; // Jump faster (2-7%)
+          currentPercent = Math.min(50, currentPercent + step);
+          setPercent(currentPercent);
+        } else if (currentPercent < 92) {
+          const step = Math.round(3 * Math.random()) + 1; // Increment faster (1-4%)
+          currentPercent = Math.min(92, currentPercent + step);
+          setPercent(currentPercent);
+        } else {
+          // Slow down near the end if not yet fully loaded
+          currentPercent = Math.min(95, currentPercent + 1);
+          setPercent(currentPercent);
+        }
+      }, 60);
+    };
+
+    const triggerFastSweep = () => {
+      if (isFastSweep) return;
+      isFastSweep = true;
+      clearInterval(timer);
+
+      // Sweep to 100% rapidly
+      const sweepTimer = setInterval(() => {
+        setPercent((prev) => {
+          if (prev < 100) {
+            return prev + 1;
+          } else {
+            clearInterval(sweepTimer);
+            return 100;
+          }
+        });
+      }, 10); // Butter-smooth sweep (10ms per 1%)
+    };
+
+    runSimulation();
+
+    // Trigger fast sweep immediately when page resources are fully loaded in the browser
+    if (document.readyState === 'complete') {
+      const delayTimer = setTimeout(triggerFastSweep, 250);
+      return () => {
+        clearInterval(timer);
+        clearTimeout(delayTimer);
+      };
+    } else {
+      const handleLoad = () => {
+        triggerFastSweep();
+      };
+      window.addEventListener('load', handleLoad);
+      
+      // Fallback: if load event takes too long, force sweep after 1.8 seconds (faster loading)
+      const fallbackTimer = setTimeout(triggerFastSweep, 1800);
+
+      return () => {
+        clearInterval(timer);
+        window.removeEventListener('load', handleLoad);
+        clearTimeout(fallbackTimer);
+      };
+    }
   }, []);
 
-  // Phase 2: GSAP panel shutter
-  useLayoutEffect(() => {
-    if (phase !== 'panels') return;
-    if (!comp.current) return;
+  // Handle visual transition sequence once percentage reaches 100%
+  useEffect(() => {
+    if (percent >= 100) {
+      // 1. Mark loading as complete (triggers slide transition to "Welcome")
+      const completeTimer = setTimeout(() => {
+        setIsComplete(true);
+        
+        // 2. Trigger the capsule expansion animation to cover the viewport
+        const clickTimer = setTimeout(() => {
+          setIsClicked(true);
+          
+          // 3. Inform the parent app to reveal the content
+          const endTimer = setTimeout(() => {
+            if (onComplete) onComplete();
+          }, 950); // Matches the 0.8s transition duration in CSS
+          
+          return () => clearTimeout(endTimer);
+        }, 1000); // Wait on "Welcome" for 1 second
 
-    const ctx = gsap.context(() => {
-      const tl = gsap.timeline({
-        onComplete: () => {
-          if (onComplete) onComplete();
-        }
-      });
+        return () => clearTimeout(clickTimer);
+      }, 600); // Small pause after hitting 100%
 
-      // Slide the text block up and out
-      tl.to(".loader-text-block", {
-        y: -80,
-        opacity: 0,
-        duration: 0.5,
-        ease: "power3.in",
-      })
-      // Staggered panel slide-up — the shutter reveal
-      .to(".panel", {
-        height: 0,
-        duration: 1.5,
-        stagger: {
-          amount: 0.6,
-          from: "random",
-        },
-        ease: "expo.inOut",
-      }, "-=0.2");
-    }, comp);
+      return () => clearTimeout(completeTimer);
+    }
+  }, [percent, onComplete]);
 
-    return () => ctx.revert();
-  }, [phase, onComplete]);
+  // Track cursor position inside capsule to draw matching white blur/glow
+  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    e.currentTarget.style.setProperty('--mouse-x', `${x}px`);
+    e.currentTarget.style.setProperty('--mouse-y', `${y}px`);
+  };
 
   return (
-    <div className="loader-wrapper" ref={comp}>
-      {/* 3-line stacked Framer Motion text reveal */}
-      <div className="loader-text-block">
-        {content.map((line, index) => (
-          <div key={index} style={{ overflow: 'hidden', paddingRight: '0.5em', marginRight: '-0.5em' }}>        
-            <motion.h1
-              initial={{ y: "100%" }}
-              animate={{ y: 0 }}
-              transition={{
-                duration: 0.9,
-                delay: index * 0.12,
-                ease: [0.16, 1, 0.3, 1]
-              }}
-              style={{
-                margin: 0,
-                fontSize: 'clamp(3rem, 10vw, 8rem)',
-                fontWeight: 900,
-                fontStyle: line.italic ? 'italic' : 'normal',
-                color: line.color,
-                lineHeight: 1.1,
-                letterSpacing: '-0.02em',
-                textTransform: 'uppercase',
-                paddingRight: line.italic ? '0.1em' : '0',
-              }}
-            >
-              {line.text}
-            </motion.h1>
+    <div className="loading-screen">
+      
+      {/* 1. Header with Title (Cursive Name) and Bouncing Ball Game */}
+      <div className={`loading-header ${isClicked ? 'loader-out' : ''}`}>
+        <span className="loader-title select-none pointer-events-none font-serif-cursive italic font-medium lowercase text-zinc-900">
+          vijay adithiya
+        </span>
+        <div className="loaderGame">
+          <div className="loaderGame-container">
+            <div className="loaderGame-in">
+              {[...Array(27)].map((_, idx) => (
+                <div key={idx} className="loaderGame-line" />
+              ))}
+            </div>
+            <div className="loaderGame-ball" />
           </div>
-        ))}
+        </div>
       </div>
 
-      {/* GSAP Panel Shutter */}
-      <div className="panel-container">
-        {[...Array(6)].map((_, i) => (
-          <div
-            key={i}
-            className="panel"
-            style={{ marginLeft: i === 0 ? 0 : '-1px' }}
-            ref={(el) => { panelsRef.current[i] = el; }}
-          />
-        ))}
+      {/* 2. Scrolling Background Text Marquee (Standard uppercase sans-serif) */}
+      <div className="loading-marquee select-none pointer-events-none font-sans-clean font-semibold uppercase">
+        <div className="loading-marquee-inner">
+          {[...Array(6)].map((_, i) => (
+            <React.Fragment key={i}>
+              <span>AI Developer</span>
+              <span>Full Stack Engineer</span>
+            </React.Fragment>
+          ))}
+        </div>
       </div>
+
+      {/* 3. Capsule Loading Wrap */}
+      <div
+        className={`loading-wrap ${isClicked ? 'loading-clicked' : ''}`}
+        onMouseMove={handleMouseMove}
+      >
+        <div className="loading-hover" />
+        <div className={`loading-button ${isComplete ? 'loading-complete' : ''}`}>
+          
+          {/* Phase A: Loading percentage & block cursor */}
+          <div className="loading-container select-none pointer-events-none">
+            <div className="loading-content font-sans-clean font-medium">
+              <div className="loading-content-in">
+                Loading <span>{percent}%</span>
+              </div>
+            </div>
+            <div className="loading-box" />
+          </div>
+
+          {/* Phase B: Welcome Message */}
+          <div className="loading-content2 select-none pointer-events-none font-sans-clean font-medium">
+            <span>Welcome</span>
+          </div>
+
+        </div>
+      </div>
+
     </div>
   );
 };

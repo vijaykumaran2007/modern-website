@@ -38,6 +38,27 @@ Here is a summary of the selective UI/UX upgrades implemented to elevate the por
   - **Email-Copy Toast**: Built a beautiful Framer Motion toast notification that slides in from the bottom right corner when copying the email address.
   - Floating socials: Set up magnetic drift on social node icons.
 
+### 7. Premium Minimalist About Redesign
+- **Implementation**: Redesigned the "About" section inside the 3D scroll mockup, replacing the template-like boxy Bento Grid and SaaS-cliché elements with a clean, asymmetrical, typography-focused editorial layout:
+  - **Asymmetric Composition**: Split the layout into a wide, 2-column left side for copy and tech-stack highlights, and a 1-column right side for accomplishments and specifications.
+  - **Typographic Hierarchy**: Paired clean display sans-serif labels with a large, light-weight, italic display serif (`Instrument Serif`) main headline. Removed the generic neon gradient-text name.
+  - **Understated Metrics**: Replaced boxy SaaS metrics cards with an elegant, specs-style table detailing hackathon placements and academic phase, separated by hairline borders.
+  - **Reduced Motion & Ease**: Integrated spring-based stagger entries and smooth transitions honoring user motion preferences.
+
+### 8. Typographic Capabilities Redesign
+- **Implementation**: Redesigned the Skills section into an editorial "Capabilities" layout in [App.tsx](file:///C:/Users/vijay/Desktop/portfolio%20editing/Kimi_Agent_Blank%20Portfolio%20Site/completely%20new%20try/src/App.tsx#L723):
+  - **1:2 Split Layout**: Swapped the boxy grid cards for a clean layout where the left column houses a concise capability brief and the right displays a 3-category grid.
+  - **Minimalist Lists**: Completely removed arbitrary progress bars and percentages, listing skills as clean typography with subtle bullet points that scale and transition on hover.
+
+### 9. Capsule Shutter Loading Screen
+- **Implementation**: Built a custom loading transition in [IntroLoader.tsx](file:///C:/Users/vijay/Desktop/portfolio%20editing/Kimi_Agent_Blank%20Portfolio%20Site/completely%20new%20try/src/IntroLoader.tsx):
+  - **Minimalist Status Pill**: Displays a centered, pill-shaped capsule with VIJAY ADITHIYA branding and a single, slowly pulsing white status dot (no percentages or progress bars).
+  - **Morphing Expansion**: Once a short loading simulation completes, the capsule morphs using a custom cubic-bezier expo curve to cover the viewport width & height, fading out to reveal the home screen seamlessly.
+
+### 10. Robust Certifications Pinning
+- **Implementation**: Resolved the scroll alignment issue in [CinematicCertifications.tsx](file:///C:/Users/vijay/Desktop/portfolio%20editing/Kimi_Agent_Blank%20Portfolio%20Site/completely%20new%20try/src/CinematicCertifications.tsx):
+  - **GSAP Pinning**: Refactored from CSS `sticky` to GSAP `pin: true` pinning, mapping the cards fanning timeline to exactly 1.1x viewport scroll distance. The container unpins instantly and scrolls away once the cards are fully fanned out.
+
 ---
 
 ## Validation & Testing

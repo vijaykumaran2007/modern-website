@@ -161,48 +161,6 @@ const AnimatedSection = ({
   );
 };
 
-// --- Stagger Container ---
-const StaggerContainer = ({
-  children,
-  className = "",
-  staggerDelay = 0.1,
-}: {
-  children: React.ReactNode;
-  className?: string;
-  staggerDelay?: number;
-}) => {
-  const ref = useRef(null);
-  const isInView = useInView(ref, { once: true, margin: "-100px" });
-
-  return (
-    <motion.div
-      ref={ref}
-      initial="hidden"
-      animate={isInView ? "visible" : "hidden"}
-      variants={{
-        hidden: {},
-        visible: {
-          transition: {
-            staggerChildren: staggerDelay,
-          },
-        },
-      }}
-      className={className}
-    >
-      {children}
-    </motion.div>
-  );
-};
-
-const itemVariants: Variants = {
-  hidden: { opacity: 0, y: 50, scale: 0.9 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    scale: 1,
-    transition: { duration: 0.8, ease: [0.22, 1, 0.36, 1] },
-  },
-};
 
 const Magnet = ({
   children,
@@ -326,8 +284,61 @@ const Hero = ({ isLoading: _isLoading }: { isLoading: boolean }) => {
     }
   }, []);
 
-  // GSAP ScrollTrigger timeline split + fade logic
+  // GSAP Entry Animation once loader finishes
   useEffect(() => {
+    if (_isLoading) {
+      // Keep hidden and preset baseline positions
+      gsap.set([leftTextRef.current, rightTextRef.current], {
+        opacity: 0,
+        y: 80,
+        filter: "blur(6px)",
+      });
+      gsap.set(introContentRef.current, {
+        opacity: 0,
+        y: 35,
+      });
+      gsap.set(scrollPromptRef.current, {
+        opacity: 0,
+        y: 20,
+      });
+      return;
+    }
+
+    // Delay entry slightly to let capsule expand cover transition complete
+    const tl = gsap.timeline({ delay: 0.15 });
+
+    tl.to(leftTextRef.current, {
+      opacity: 1,
+      y: 0,
+      filter: "blur(0px)",
+      duration: 1.2,
+      ease: "power3.out",
+    }, 0)
+    .to(rightTextRef.current, {
+      opacity: 1,
+      y: 0,
+      filter: "blur(0px)",
+      duration: 1.2,
+      ease: "power3.out",
+    }, 0.1)
+    .to(introContentRef.current, {
+      opacity: 1,
+      y: 0,
+      duration: 1.1,
+      ease: "power2.out",
+    }, 0.35)
+    .to(scrollPromptRef.current, {
+      opacity: 0.7,
+      y: 0,
+      duration: 0.8,
+      ease: "power2.out",
+    }, 0.55);
+  }, [_isLoading]);
+
+  // GSAP ScrollTrigger timeline split + fade logic (triggered after loading ends)
+  useEffect(() => {
+    if (_isLoading) return;
+
     const container = heroRef.current;
     const leftText = leftTextRef.current;
     const rightText = rightTextRef.current;
@@ -336,29 +347,34 @@ const Hero = ({ isLoading: _isLoading }: { isLoading: boolean }) => {
 
     if (!container || !leftText || !rightText || !scrollPrompt || !introContent) return;
 
-    const tl = gsap.timeline({
-      scrollTrigger: {
-        trigger: container,
-        start: 'top top',
-        end: 'top+=55% top', // Pins for 55vh scroll distance (slower, smoother motion)
-        scrub: true,
-        pin: true,
-        anticipatePin: 1,
-      }
-    });
+    // Wait for the entry animation to resolve before constructing ScrollTrigger
+    const scrollTimer = setTimeout(() => {
+      const tl = gsap.timeline({
+        scrollTrigger: {
+          trigger: container,
+          start: 'top top',
+          end: 'top+=55% top', // Pins for 55vh scroll distance (slower, smoother motion)
+          scrub: true,
+          pin: true,
+          anticipatePin: 1,
+        }
+      });
 
-    tl.to(leftText, { x: '-52vw', opacity: 0 }, 0) // Moves 80% to the side (52vw)
-      .to(rightText, { x: '52vw', opacity: 0 }, 0)  // Moves 80% to the side (52vw)
-      .to(scrollPrompt, { y: 50, opacity: 0 }, 0)
-      .to(introContent, { y: -50, opacity: 0, scale: 0.97 }, 0);
+      tl.to(leftText, { x: '-52vw', opacity: 0 }, 0) // Moves 80% to the side (52vw)
+        .to(rightText, { x: '52vw', opacity: 0 }, 0)  // Moves 80% to the side (52vw)
+        .to(scrollPrompt, { y: 50, opacity: 0 }, 0)
+        .to(introContent, { y: -50, opacity: 0, scale: 0.97 }, 0);
+
+      ScrollTrigger.refresh();
+    }, 1350);
 
     return () => {
-      // Clean up GSAP scroll triggers
+      clearTimeout(scrollTimer);
       ScrollTrigger.getAll().forEach(t => {
         if (t.trigger === container) t.kill();
       });
     };
-  }, []);
+  }, [_isLoading]);
 
   return (
     <section
@@ -515,19 +531,19 @@ const About = () => {
     hidden: {},
     visible: {
       transition: {
-        staggerChildren: 0.1,
+        staggerChildren: 0.08,
       },
     },
   };
 
   const cardVariants: Variants = {
-    hidden: { opacity: 0, y: 30 },
+    hidden: { opacity: 0, y: 20 },
     visible: {
       opacity: 1,
       y: 0,
       transition: {
         duration: 0.8,
-        ease: [0.215, 0.61, 0.355, 1],
+        ease: [0.16, 1, 0.3, 1], // easeOutExpo
       },
     },
   };
@@ -549,9 +565,9 @@ const About = () => {
             <span className="font-mono text-sm mb-2 block text-zinc-500">
               /about
             </span>
-            <h2 className="text-3xl md:text-5xl font-bold leading-tight mb-4 text-foreground font-serif-display text-white">
+            <h2 className="text-3xl md:text-5xl font-semibold tracking-tight leading-tight mb-4 text-white font-sans-clean text-wrap-balance">
               Learning by building{" "}
-              <span className="text-zinc-400">
+              <span className="font-serif-display italic text-zinc-400 font-normal">
                 real-world apps
               </span>
             </h2>
@@ -578,138 +594,111 @@ const About = () => {
             </div>
           </div>
 
-          {/* Main Website Content */}
-          <div className="flex-1 overflow-y-auto md:overflow-hidden p-5 md:p-6 select-text text-left flex flex-col justify-between gap-4 scrollbar-hide h-full">
+          {/* Main Website Content (Redesigned with Premium Minimalist Editorial layout) */}
+          <div className="flex-1 overflow-y-auto md:overflow-hidden p-6 md:p-10 select-text text-left flex flex-col justify-between gap-6 scrollbar-hide h-full bg-[#080a0f]">
             <motion.div
               variants={bentoContainerVariants}
               initial="hidden"
               whileInView="visible"
               viewport={{ once: true, margin: "-10px" }}
-              className="grid grid-cols-1 md:grid-cols-3 gap-4 flex-1 w-full h-full"
+              className="grid grid-cols-1 md:grid-cols-3 gap-8 md:gap-12 flex-1 w-full h-full"
             >
-              {/* Card 1: Bio / Introduction (Spans 2 columns on desktop) */}
+              {/* Left Column (spans 2 columns) */}
               <motion.div
                 variants={cardVariants}
-                className="md:col-span-2 p-5 sm:p-6 rounded-2xl border border-white/[0.05] bg-white/[0.01] hover:bg-white/[0.02] hover:border-white/[0.08] transition-all duration-300 flex flex-col justify-between gap-4"
+                className="md:col-span-2 flex flex-col justify-between h-full py-2"
               >
-                <div className="flex flex-col gap-3">
-                  <div className="text-[10px] uppercase tracking-widest font-semibold border border-white/10 rounded-full px-2.5 py-0.5 bg-white/5 text-[#D7E2EA]/60 w-fit font-sans-clean">
-                    Introduce
-                  </div>
+                <div className="flex flex-col gap-6">
+                  {/* Headline in beautiful Instrument Serif */}
+                  <h3 className="text-3xl sm:text-4xl md:text-[44px] font-normal text-white leading-tight font-serif-display tracking-tight">
+                    I build <span className="italic text-zinc-300">machine learning</span> systems and ship products that solve real-world problems.
+                  </h3>
                   
-                  <div className="flex flex-col gap-1.5 mt-1">
-                    <h2 className="text-2xl sm:text-3xl md:text-4xl font-black text-white leading-tight font-sans-clean select-none">
-                      Hi, I'm <span className="bg-gradient-to-r from-indigo-400 via-violet-400 to-indigo-600 bg-clip-text text-transparent font-black font-sans-clean">Vijay Adithiya</span>
-                    </h2>
-                    <p className="text-zinc-200 text-sm sm:text-base font-semibold leading-snug font-sans-clean mt-1">
-                      I build real AI systems and ship products that solve real problems — not just interfaces that look good.
+                  {/* Biography text in clean DM Sans */}
+                  <p className="text-zinc-400 text-sm sm:text-base font-sans-clean font-light leading-relaxed max-w-[55ch] mt-2">
+                    I’m Vijay Adithiya, a Computer Science & Engineering student at PSG iTech. I am passionate about building real-world AI systems, agentic diagnostics, and immersive user experiences. I don't just build interfaces that look good; I focus on engineering solid backends and practical machine learning applications.
+                  </p>
+
+                  <p className="text-zinc-400 text-sm sm:text-base font-sans-clean font-light leading-relaxed max-w-[55ch]">
+                    I learn fastest by building, breaking, and shipping. I believe the best software is built by understanding the entire stack—from high-performance APIs to fine-tuned model outputs and fluid frontends.
+                  </p>
+                </div>
+
+                {/* Understated Tech Stack Grid */}
+                <div className="grid grid-cols-2 gap-6 mt-8 pt-8 border-t border-zinc-800/40">
+                  <div>
+                    <span className="font-mono text-[10px] uppercase tracking-widest text-zinc-500 block mb-2">Focus Stack</span>
+                    <div className="flex flex-wrap gap-x-4 gap-y-1">
+                      {["Machine Learning", "Flutter", "FastAPI", "Product Design"].map((tech) => (
+                        <span key={tech} className="text-xs font-mono text-zinc-300">
+                          {tech}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <span className="font-mono text-[10px] uppercase tracking-widest text-zinc-500 block mb-2">Live Highlights</span>
+                    <p className="text-xs text-zinc-400 font-sans-clean font-light leading-relaxed">
+                      Surrendraw (Live ML App), Sentinel3 (2nd Runner-Up).
                     </p>
                   </div>
-
-                  <p className="text-zinc-400 text-xs sm:text-sm font-sans-clean font-medium leading-relaxed max-w-xl">
-                    I’m a 1st-year Computer Science student at PSG iTech focused on shipping production-ready apps, practical ML systems, and delightful product experiences. I learn fastest by building and shipping.
-                  </p>
                 </div>
               </motion.div>
 
-              {/* Card 2: Quick Links & Focus (Spans 1 column) */}
+              {/* Right Column (spans 1 column) */}
               <motion.div
                 variants={cardVariants}
-                className="p-5 sm:p-6 rounded-2xl border border-white/[0.05] bg-white/[0.01] hover:bg-white/[0.02] hover:border-white/[0.08] transition-all duration-300 flex flex-col justify-between gap-4"
+                className="border-t md:border-t-0 md:border-l pt-8 md:pt-2 md:pl-8 border-zinc-800/40 flex flex-col justify-between h-full"
               >
-                <div className="flex flex-col gap-3">
-                  <div className="text-[10px] uppercase tracking-widest font-semibold border border-white/10 rounded-full px-2.5 py-0.5 bg-white/5 text-[#D7E2EA]/60 w-fit font-sans-clean">
-                    Focus Stack
-                  </div>
+                {/* Hackathons */}
+                <div className="flex flex-col gap-6">
+                  <span className="font-mono text-[10px] uppercase tracking-widest text-zinc-500 block">Accomplishments</span>
                   
-                  <div className="flex flex-wrap gap-1.5 mt-1">
-                    {["ML", "Flutter", "FastAPI", "Product"].map(tag => (
-                      <span
-                        key={tag}
-                        className="px-2.5 py-0.5 bg-white/10 text-white/80 border border-white/20 hover:border-indigo-500/30 hover:bg-indigo-500/5 transition-all duration-300 rounded-full text-[10px] uppercase tracking-wider font-semibold font-sans-clean"
-                      >
-                        {tag}
-                      </span>
+                  <div className="space-y-6">
+                    {[
+                      {
+                        num: "01",
+                        title: "Sentinel3 Hackathon",
+                        desc: "2nd Runner-Up, International Hackathon at Karunya Institute."
+                      },
+                      {
+                        num: "02",
+                        title: "IBM AISEHack",
+                        desc: "Finalist placement for IBM-affiliated Flood Detection project."
+                      }
+                    ].map((award, idx) => (
+                      <div key={idx} className="flex gap-4 items-start">
+                        <span className="font-mono text-xs text-zinc-600 mt-0.5">{award.num}</span>
+                        <div className="flex flex-col">
+                          <span className="text-sm font-semibold text-zinc-200 font-sans-clean">
+                            {award.title}
+                          </span>
+                          <span className="text-xs text-zinc-400 font-sans-clean font-light mt-1 leading-relaxed">
+                            {award.desc}
+                          </span>
+                        </div>
+                      </div>
                     ))}
                   </div>
+                </div>
+
+                {/* Spec-style Stats Sheet */}
+                <div className="pt-8 mt-8 border-t border-zinc-800/40">
+                  <span className="font-mono text-[10px] uppercase tracking-widest text-zinc-500 block mb-4">Specifications</span>
                   
-                  <p className="text-xs text-zinc-400 font-medium leading-relaxed font-sans-clean mt-2">
-                    Highlights: Surrendraw (live), Sentinel3 (2nd Runner-Up).
-                  </p>
-                </div>
-                
-                <a
-                  href="#projects"
-                  className="text-xs font-semibold text-indigo-300 hover:text-indigo-200 hover:underline transition-all duration-300 flex items-center gap-1 mt-auto font-sans-clean"
-                >
-                  See projects →
-                </a>
-              </motion.div>
-
-              {/* Card 3: Accomplishments (Spans 2 columns on desktop) */}
-              <motion.div
-                variants={cardVariants}
-                className="md:col-span-2 p-5 sm:p-6 rounded-2xl border border-white/[0.05] bg-white/[0.01] hover:bg-white/[0.02] hover:border-white/[0.08] transition-all duration-300 flex flex-col justify-between gap-3"
-              >
-                <div className="text-[10px] uppercase tracking-widest font-semibold border border-white/10 rounded-full px-2.5 py-0.5 bg-white/5 text-[#D7E2EA]/60 w-fit font-sans-clean">
-                  Hackathons
-                </div>
-                
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {[
-                    {
-                      icon: "🏆",
-                      title: "2nd Runner-Up, International Hackathon",
-                      sub: "Karunya Institute · Sentinel3",
-                    },
-                    {
-                      icon: "🏁",
-                      title: "AISEHack Finalist",
-                      sub: "Flood Detection · IBM-affiliated",
-                    },
-                  ].map((award, idx) => (
-                    <div
-                      key={idx}
-                      className="flex gap-3.5 items-center py-1 hover:translate-x-1 transition-transform duration-300"
-                    >
-                      <div className="w-8 h-8 rounded-lg bg-zinc-950/60 border border-zinc-800/80 flex items-center justify-center text-sm flex-shrink-0 select-none shadow-sm">
-                        {award.icon}
+                  <div className="space-y-3 font-mono text-[11px]">
+                    {[
+                      { label: "HACKATHON WINS", value: "1× Winner" },
+                      { label: "FINALS REACHED", value: "4× Finalist" },
+                      { label: "ACADEMIC PHASE", value: "Class of 2029" },
+                    ].map((spec, idx) => (
+                      <div key={idx} className="flex justify-between items-center py-1.5 border-b border-zinc-900 last:border-b-0">
+                        <span className="text-zinc-500 tracking-wider">{spec.label}</span>
+                        <span className="text-zinc-200 font-bold">{spec.value}</span>
                       </div>
-                      <div className="flex flex-col text-left">
-                        <span className="text-xs sm:text-sm font-semibold text-white leading-tight font-sans-clean">
-                          {award.title}
-                        </span>
-                        <span className="text-[10px] sm:text-xs text-zinc-400 font-medium mt-0.5 font-sans-clean">
-                          {award.sub}
-                        </span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </motion.div>
-
-              {/* Card 4: Stats (Spans 1 column) */}
-              <motion.div
-                variants={cardVariants}
-                className="p-5 sm:p-6 rounded-2xl border border-white/[0.05] bg-white/[0.01] hover:bg-white/[0.02] hover:border-white/[0.08] transition-all duration-300 flex flex-col justify-around gap-2"
-              >
-                {[
-                  { num: "1×", label: "Hackathon Wins" },
-                  { num: "4×", label: "Hackathon Finals" },
-                  { num: "2029", label: "Class of" },
-                ].map((stat, idx) => (
-                  <div
-                    key={idx}
-                    className="flex justify-between items-center py-2 border-b border-white/5 last:border-b-0"
-                  >
-                    <span className="text-[10px] uppercase tracking-wider font-semibold text-zinc-400 font-sans-clean">
-                      {stat.label}
-                    </span>
-                    <span className="text-2xl sm:text-3xl font-black text-white select-none font-sans-clean">
-                      {stat.num}
-                    </span>
+                    ))}
                   </div>
-                ))}
+                </div>
               </motion.div>
             </motion.div>
           </div>
@@ -726,85 +715,62 @@ const Skills = () => {
     {
       icon: Code2,
       name: "Languages",
-      skills: [
-        { name: "Python", value: 75 },
-        { name: "Dart", value: 70 },
-        { name: "C", value: 45 },
-      ],
-      borderColor: "hover:border-zinc-800",
+      skills: ["Python", "Dart", "C"],
     },
     {
       icon: Terminal,
       name: "Frameworks & Tools",
-      skills: [
-        { name: "Flutter", value: 85 },
-        { name: "Firebase", value: 80 },
-        { name: "Hive", value: 70 },
-        { name: "TensorFlow", value: 35 },
-      ],
-      borderColor: "hover:border-zinc-800",
+      skills: ["Flutter", "Firebase", "Hive", "TensorFlow"],
     },
     {
       icon: Cpu,
       name: "Core Concepts",
-      skills: [
-        { name: "Data Structures & Algos", value: 75 },
-        { name: "Problem Solving", value: 80 },
-        { name: "Supervised ML", value: 70 },
-      ],
-      borderColor: "hover:border-zinc-800",
+      skills: ["Data Structures & Algos", "Problem Solving", "Supervised ML"],
     },
   ];
 
   return (
-    <section className="py-32 transition-colors duration-500 relative z-10 bg-[#080a0f]">
-      {/* Ambient background shadow */}
-      <div className="absolute inset-0 bg-[linear-gradient(to_bottom,transparent_0%,rgba(0,0,0,0.5)_100%)] pointer-events-none" />
-
+    <section className="py-24 md:py-36 relative z-10 bg-[#080a0f] border-t border-zinc-900/60">
       <div className="max-w-6xl mx-auto px-6 relative z-10">
-        <AnimatedSection className="text-center mb-16">
-          <div className="text-[10px] uppercase tracking-widest font-semibold border border-white/10 rounded-full px-3 py-1 bg-white/5 text-[#D7E2EA]/60 w-fit mx-auto mb-4 font-sans-clean">
-            Technical Focus
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-12 lg:gap-16">
+          
+          {/* Left Column: Capabilities Title & Intro text */}
+          <div className="flex flex-col gap-6 lg:col-span-1 text-left">
+            <span className="font-mono text-sm text-zinc-500">
+              /skills
+            </span>
+            <h2 className="text-3xl md:text-5xl font-semibold tracking-tight text-white leading-tight font-sans-clean text-wrap-balance">
+              Technical <span className="font-serif-display italic text-zinc-400 font-normal">capabilities</span>
+            </h2>
+            <p className="text-zinc-400 text-sm sm:text-base font-sans-clean font-light leading-relaxed max-w-[35ch]">
+              A collection of languages, frameworks, and core engineering concepts honed through active building, hackathons, and product shipping.
+            </p>
           </div>
-          <h2 className="hero-heading font-black uppercase leading-none" style={{ fontSize: "clamp(2.5rem, 8vw, 80px)" }}>
-            Skills
-          </h2>
-        </AnimatedSection>
 
-        <StaggerContainer
-          className="grid grid-cols-1 md:grid-cols-3 gap-6"
-          staggerDelay={0.1}
-        >
-          {skillCategories.map((category) => (
-            <motion.div
-              key={category.name}
-              variants={itemVariants}
-              className={`p-6 md:p-8 rounded-2xl border border-white/5 bg-zinc-950/20 backdrop-blur-xl shadow-xl flex flex-col gap-6 transition-all duration-300 hover:border-white/10 hover:bg-zinc-950/40 ${category.borderColor}`}
-            >
-              {/* Header Row */}
-              <div className="flex items-center gap-3.5 pb-4 border-b border-white/5">
-                <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-white/[0.03] border border-white/5">
-                  <category.icon className="w-5 h-5 text-zinc-400" />
-                </div>
-                <h3 className="text-lg font-bold text-white font-sans-clean">
+          {/* Right Column: Three Categories Grid */}
+          <div className="lg:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-8 sm:gap-10 border-t lg:border-t-0 lg:border-l border-zinc-800/40 pt-8 lg:pt-0 lg:pl-12 text-left">
+            {skillCategories.map((category) => (
+              <div key={category.name} className="flex flex-col gap-6">
+                <span className="font-mono text-[10px] uppercase tracking-widest text-zinc-500 block border-b border-zinc-900 pb-2 flex items-center gap-2">
+                  <category.icon className="w-3.5 h-3.5 text-zinc-500" />
                   {category.name}
-                </h3>
+                </span>
+                
+                <ul className="space-y-3.5">
+                  {category.skills.map((skill) => (
+                    <li key={skill} className="group flex items-center gap-3">
+                      <span className="w-1 h-1 rounded-full bg-zinc-600 group-hover:bg-white group-hover:scale-125 transition-all duration-300" />
+                      <span className="font-sans-clean font-medium text-sm text-zinc-300 group-hover:text-white transition-colors duration-300">
+                        {skill}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
               </div>
+            ))}
+          </div>
 
-              {/* Skills List */}
-              <div className="flex flex-col gap-3">
-                {category.skills.map((skill) => (
-                  <div
-                    key={skill.name}
-                    className="py-2 border-b border-white/5 last:border-b-0 text-sm font-semibold text-zinc-300 font-sans-clean"
-                  >
-                    {skill.name}
-                  </div>
-                ))}
-              </div>
-            </motion.div>
-          ))}
-        </StaggerContainer>
+        </div>
       </div>
     </section>
   );
@@ -1034,11 +1000,8 @@ const Projects = () => {
     >
       {/* Heading — outside the stacking scroll area */}
       <div className="text-center px-5 sm:px-8 md:px-10 pt-20 sm:pt-24 md:pt-32 pb-6">
-        <h2
-          className="hero-heading font-black uppercase leading-none"
-          style={{ fontSize: "clamp(3rem, 12vw, 160px)" }}
-        >
-          Project
+        <h2 className="text-3xl md:text-5xl font-semibold tracking-tight text-white font-sans-clean leading-tight text-wrap-balance">
+          <span className="font-serif-display italic text-zinc-400 font-normal">Project</span>
         </h2>
       </div>
 
@@ -1126,8 +1089,8 @@ const Contact = () => {
           <div className="text-[10px] uppercase tracking-widest font-semibold border border-white/10 rounded-full px-3 py-1 bg-white/5 text-[#D7E2EA]/60 w-fit mx-auto mb-4 font-sans-clean">
             Get in touch
           </div>
-          <h2 className="hero-heading font-black uppercase leading-none mb-6" style={{ fontSize: "clamp(2.5rem, 8vw, 80px)" }}>
-            Let's Work Together
+          <h2 className="text-3xl md:text-5xl font-semibold tracking-tight text-white font-sans-clean leading-tight mb-6 text-wrap-balance">
+            Let's Work <span className="font-serif-display italic text-zinc-400 font-normal">Together</span>
           </h2>
           <p className="text-sm md:text-base mb-12 max-w-2xl mx-auto text-zinc-400 font-medium font-sans-clean leading-relaxed">
             I’m looking for internship opportunities and collaborations. If you
@@ -1220,15 +1183,7 @@ const Contact = () => {
 
 // --- Main App Component ---
 export default function Portfolio() {
-  const [isLoading, setIsLoading] = useState(false);
-
-  const handleComplete = () => {
-    window.scrollTo(0, 0);
-    setIsLoading(false);
-    setTimeout(() => {
-      ScrollTrigger.refresh();
-    }, 600);
-  };
+  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
     document.documentElement.classList.add("dark");
@@ -1247,13 +1202,6 @@ export default function Portfolio() {
       easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
       smoothWheel: true,
     });
-
-    const raf = (time: number) => {
-      lenis.raf(time);
-      requestAnimationFrame(raf);
-    };
-
-    requestAnimationFrame(raf);
 
     lenis.on("scroll", ScrollTrigger.update);
 
@@ -1275,7 +1223,7 @@ export default function Portfolio() {
     <div className="bg-background min-h-screen text-foreground selection:bg-zinc-500/30 transition-colors duration-300">
       {!isLoading && <CustomCursor />}
 
-      {/* Intro loader removed */}
+      {isLoading && <IntroLoader onComplete={() => setIsLoading(false)} />}
 
       <div className={isLoading ? "h-screen overflow-hidden" : ""}>
         <ScrollProgress />

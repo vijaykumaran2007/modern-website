@@ -1,40 +1,415 @@
-.loader-wrapper {
+/* Typography utility for developer name */
+.font-serif-cursive {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-style: italic;
+}
+
+.loading-screen {
   position: fixed;
-  inset: 0;
-  width: 100%;
+  width: 100vw;
   height: 100vh;
-  z-index: 999;
+  background-color: #eae5ec;
+  z-index: 999999999;
+  display: flex;
+  place-items: center;
+  justify-content: center;
+  left: 0;
+  top: 0;
+  overflow: hidden;
+}
+
+.loading-button {
+  padding: 20px 50px;
+  border-radius: 100px;
+  background-color: #000;
+  overflow: hidden;
+  font-size: 18px;
+  font-weight: 500;
+  position: relative;
+  z-index: 9;
+  width: 100%;
+  height: 100%;
   display: flex;
   justify-content: center;
   align-items: center;
-  background-color: transparent;
+}
+
+.loading-button:before {
+  content: "";
+  background-color: #fff;
+  top: var(--mouse-y, 0px);
+  left: var(--mouse-x, 0px);
+  border-radius: 50%;
+  width: 60px;
+  height: 60px;
+  position: absolute;
+  z-index: 99;
+  filter: blur(60px);
+  opacity: 0;
+  transform: translate(-50%, -50%);
+  transition: opacity 0.5s;
+}
+
+.loading-button:hover:before {
+  opacity: 1;
+}
+
+.loading-clicked .loading-button:before {
+  opacity: 0;
+}
+
+.loading-wrap {
+  --Lsize: 145px;
+  padding: 6px;
+  position: relative;
+  min-width: 260px;
+  min-height: 70px;
+  border-radius: 100px;
+  background-color: #000;
+  overflow: hidden;
+  box-shadow: 0 15px 15px rgba(0, 0, 0, 0.3);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 10;
+
+  /* GPU-Accelerated hardware transitions */
+  will-change: transform;
+  transform: scale(1);
+  transition: transform 0.85s cubic-bezier(0.85, 0, 0.15, 1);
+}
+
+.loading-clicked {
+  transform: scale(45) !important;
+  box-shadow: none;
+}
+
+.loading-clicked .loading-button {
+  overflow: visible;
+}
+
+.loading-hover {
+  background-color: #a87cff;
+  width: 250px;
+  height: 120px;
+  position: absolute;
+  top: var(--mouse-y, 0px);
+  left: var(--mouse-x, 0px);
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  filter: blur(30px);
+  opacity: 0;
+  transition: opacity .5s;
   pointer-events: none;
 }
 
-/* The 3-line text block */
-.loader-text-block {
+.loading-wrap:hover .loading-hover {
+  opacity: 0.6;
+}
+
+.loading-clicked:hover .loading-hover,
+.loading-clicked .loading-hover {
+  opacity: 0;
+}
+
+.loading-content {
   position: relative;
-  z-index: 1001;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  padding: 0 6vw;
+  background-color: #000;
   width: 100%;
+  overflow: hidden;
+  transition: .6s;
+  color: #fff;
+  text-transform: uppercase;
 }
 
-/* Panel shutter */
-.panel-container {
+.loading-content-in {
+  position: relative;
+  width: var(--Lsize);
+  overflow: hidden;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.loading-content span {
+  font-weight: 300;
   position: absolute;
-  inset: 0;
-  display: flex;
-  width: 100%;
-  height: 100%;
-  z-index: 1000;
+  top: 50%;
+  right: 0;
+  transform: translateY(-50%);
+  opacity: .7;
+  font-family: monospace;
 }
 
-.panel {
-  flex: 1;
-  background-color: #e5e7eb;
-  height: 100%;
-  transform-origin: top;
+.loading-content2 {
+  position: absolute;
+  width: 100%;
+  overflow: hidden;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  transition: 0.3s ease-out;
+  opacity: 0;
+  color: #fff;
+  transform: translateY(40px);
+  z-index: 1;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+}
+
+.loading-content2 span {
+  font-size: 26px;
+  letter-spacing: 1px;
+}
+
+.loading-complete .loading-content2 {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.loading-clicked .loading-content2 {
+  opacity: 0;
+  transition: .2s;
+  transform: scale(0.1);
+}
+
+.loading-box {
+  position: absolute;
+  right: -5px;
+  top: 50%;
+  transform: translate(100%, -50%);
+  width: 15px;
+  height: 25px;
+  background-color: #fff;
+  animation: blink 1s linear infinite;
+}
+
+.loading-complete .loading-box {
+  animation: blinkDone .3s forwards;
+  animation-delay: 0.1s;
+  opacity: 0;
+}
+
+.loading-clicked .loading-content2 {
+  overflow: visible;
+}
+
+.loading-container {
+  position: relative;
+  width: 100%;
+  max-width: var(--Lsize);
+  transition: 1s;
+  z-index: 9;
+  padding-right: 15px;
+}
+
+.loading-complete .loading-container {
+  max-width: 0px;
+  opacity: 0;
+  overflow: hidden;
+}
+
+.loading-header {
+  width: calc(100% - 60px);
+  max-width: 1920px;
+  position: fixed;
+  z-index: 9999999999;
+  display: flex;
+  justify-content: space-between;
+  box-sizing: border-box;
+  padding: 20px 0;
+  left: 50%;
+  transform: translate(-50%);
+  top: 0;
+  color: #0b080c;
+  align-items: center;
+}
+
+.loader-title {
+  font-weight: 500;
+  font-size: 32px;
+  letter-spacing: 0.5px;
+}
+
+.loader-out {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.5s ease-out;
+}
+
+.loaderGame-container {
+  width: 200px;
+  transition: .3s;
+  height: 100px;
+  overflow: hidden;
+  position: relative;
+  transform: scale(.4);
+  transform-origin: top right;
+}
+
+.loader-out .loaderGame-container {
+  opacity: 0;
+}
+
+.loaderGame-in {
+  width: 1200px;
+  position: absolute;
+  overflow: hidden;
+  left: 0;
+  animation: loaderGame 7s linear infinite;
+}
+
+.loaderGame-line {
+  float: left;
+  margin: 0 20px 40px;
+  position: relative;
+  width: 10px;
+  height: 60px;
+  background-color: #0b080c;
+  display: block;
+}
+
+.loaderGame-line:nth-child(2n) {
+  margin-top: 40px;
+  margin-bottom: 0;
+}
+
+.loaderGame-ball {
+  position: absolute;
+  left: 20%;
+  top: 0%;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background-color: #a87cff;
+  animation: ball25 7s infinite;
+  transform: translateY(10px);
+  animation-timing-function: cubic-bezier(.3, 1.18, .63, 1.28);
+}
+
+.loading-marquee {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 100%;
+  transform: translateY(-50%);
+  color: #0b080c;
+  font-size: 50px;
+  font-weight: 600;
+  text-transform: uppercase;
+  overflow: hidden;
+  white-space: nowrap;
+  display: flex;
+  opacity: 0.08;
+  pointer-events: none;
+}
+
+.loading-marquee-inner {
+  display: flex;
+  white-space: nowrap;
+  animation: loading-marquee-scroll 15s linear infinite;
+}
+
+.loading-marquee span {
+  padding: 0 40px;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.loading-marquee span:before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  background-color: #0b080c;
+  position: absolute;
+  top: 50%;
+  border-radius: 50px;
+  left: 0;
+  transform: translate(-50%, -50%);
+}
+
+@keyframes loading-marquee-scroll {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+
+@keyframes blink {
+  0% { opacity: 0 }
+  25% { opacity: 1 }
+  75% { opacity: 1 }
+  100% { opacity: 0 }
+}
+
+@keyframes blinkDone {
+  to { opacity: 0 }
+}
+
+@keyframes loaderGame {
+  0% { transform: translate(0) }
+  to { transform: translate(-300px) }
+}
+
+@keyframes ball25 {
+  0% { transform: translateY(70px) }
+  15% { transform: translateY(10px) }
+  30% { transform: translateY(70px) }
+  45% { transform: translateY(10px) }
+  67% { transform: translateY(70px) }
+  80% { transform: translateY(10px) }
+  90% { transform: translateY(70px) }
+  to { transform: translateY(70px) }
+}
+
+@keyframes fadeIn {
+  to { opacity: 1 }
+}
+
+@media only screen and (min-width: 1400px) {
+  .loading-wrap {
+    --Lsize: 210px;
+    min-width: 320px;
+    min-height: 90px;
+  }
+  .loading-button {
+    padding: 30px 70px;
+    font-size: 25px;
+  }
+  .loading-container {
+    max-width: var(--Lsize);
+  }
+  .loading-text {
+    font-size: 32px;
+  }
+  .loading-pct {
+    font-size: 24px;
+  }
+  .loading-content2 span {
+    font-size: 34px;
+  }
+  .loading-marquee {
+    font-size: 90px;
+  }
+}
+
+@media only screen and (min-width: 500px) {
+  .loading-header {
+    padding: 20px 0;
+    width: calc(100% - 80px);
+  }
+  .loader-title {
+    font-size: 40px;
+  }
+}
+
+@media only screen and (min-width: 1200px) {
+  .loading-header {
+    padding: 35px 0;
+    width: calc(100% - 120px);
+  }
+  .loader-title {
+    font-size: 48px;
+  }
 }
